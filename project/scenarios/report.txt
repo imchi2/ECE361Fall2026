@@ -1,0 +1,46 @@
+# Scenario 6: the rate-of-change report (Q4).
+#
+# Thirty-six readings. The first reading (40.0 C) has no previous one,
+# so it is never an anomaly even though it is high. A rise of exactly
+# 3.0 C (for example 20.0 -> 23.0, 27.1 -> 30.1) is not an anomaly;
+# only a rise above 3.0 is. The trace is not the interesting output;
+# run this file with --report.
+#
+# tick  temp   rh   switches
+start 1791273600
+0       40.0   50   0x0      # first reading: never an anomaly
+1       20.0   50   0x0      # drop, not an anomaly
+2       20.0   50   0x0
+3       23.0   50   0x0      # exactly +3.0: not an anomaly
+4       23.0   50   0x0
+5       26.1   50   0x0      # +3.1: ANOMALY
+6       26.1   50   0x0
+7       20.0   50   0x0      # drop
+8       20.0   50   0x0
+9       24.0   50   0x0      # +4.0: ANOMALY
+10      24.0   50   0x0
+11      24.0   50   0x0
+12      27.1   50   0x0      # +3.1: ANOMALY
+13      27.1   50   0x0
+14      30.1   50   0x0      # exactly +3.0: not an anomaly
+15      33.2   50   0x0      # +3.1: ANOMALY
+16      33.2   50   0x0
+17      33.2   50   0x0
+18      36.2   50   0x0      # exactly +3.0: not an anomaly
+19      36.2   50   0x0
+20      39.3   50   0x0      # +3.1: ANOMALY
+21      39.3   50   0x0
+22      35.0   50   0x0      # drop
+23      35.0   50   0x0
+24      38.1   50   0x0      # +3.1: ANOMALY
+25      38.1   50   0x0
+26      38.1   50   0x0
+27      41.2   50   0x0      # +3.1: ANOMALY
+28      41.2   50   0x0
+29      37.0   50   0x0      # drop
+30      37.0   50   0x0
+31      40.1   50   0x0      # +3.1: ANOMALY
+32      40.1   50   0x0
+33      43.2   50   0x0      # +3.1: ANOMALY
+34      43.2   50   0x0
+35      43.2   50   0x0

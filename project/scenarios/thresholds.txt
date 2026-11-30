@@ -1,0 +1,30 @@
+# Scenario 3: thresholds, each set to exactly its value.
+#
+# Fire starts at exactly 60.0 C and ends only below 45.0 C, so 45.0
+# itself still keeps the machine open. Humidity is safe at exactly 10.0
+# and 90.0 %RH; 9.9 and 90.1 force LOCKED. A coin during fire is queued
+# and used after the fire clears.
+#
+# tick  temp   rh   switches
+start 1791273600
+0       20.0   50.0 0x0
+2       60.0   50.0 0x0      # exactly 60.0: fire on
+3       59.9   50.0 0x0      # still fire
+4       45.0   50.0 0x0      # exactly 45.0: still fire
+5       44.9   50.0 0x0      # below 45.0: fire off
+6       20.0   10.0 0x1      # exactly 10.0 %RH is safe; coin unlocks
+7       20.0   10.0 0x0
+8       20.0    9.9 0x0      # below 10.0: humidity interlock
+9       20.0   50.0 0x0      # safe again
+10      20.0   90.0 0x1      # exactly 90.0 %RH is safe; coin unlocks
+11      20.0   90.0 0x0
+12      20.0   90.1 0x0      # above 90.0: humidity interlock
+13      20.0   50.0 0x0
+14      70.0   50.0 0x1      # fire on, and the coin is queued
+15      70.0   50.0 0x0
+16      44.9   50.0 0x0      # fire off: queued coin unlocks the arm
+17      20.0   50.0 0x0
+18      20.0   50.0 0x2      # PUSH: the queued coin pays this passage
+19      20.0   50.0 0x0
+21      20.0   50.0 0x0      # passage over, back to LOCKED
+22      20.0   50.0 0x0

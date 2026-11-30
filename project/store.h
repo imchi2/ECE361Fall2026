@@ -10,14 +10,21 @@
  *    header only, so the record's fields cannot be a secret.
  *
  *  - store_t is opaque. store.h says only "typedef struct store
- *    store_t;" and only store.c completes the struct. Right now the
- *    inside is a sorted array, the way tally.c in HW4 keeps its names.
- *    In week 8 the inside becomes a binary search tree, and because no
- *    caller has ever looked inside, nothing outside store.c changes.
+ *    store_t;" and only store.c completes the struct. The inside is a
+ *    binary search tree, built in the shape of the hw08 bst ADT. No
+ *    caller has ever looked inside, so the tree is invisible from the
+ *    outside: every function keeps the signature it had when the
+ *    inside was a sorted array.
  *
  * Ordering rule, written once in record_compare and obeyed everywhere:
  * state first, timestamp second, exactly like sorting a stack of
  * records by state and then by time within each state.
+ *
+ * Because the key starts with the state, an in-order walk is grouped
+ * by state - all LOCKED records, then all UNLOCKED records, and so on -
+ * and each group is chronological. It is not one global time line.
+ * report.c therefore collects the records and sorts them by timestamp
+ * before it looks for rate-of-change anomalies.
  */
 #ifndef STORE_H
 #define STORE_H
@@ -29,8 +36,8 @@
 #include "sensor.h" /* reading_t: the reading field of a record */
 
 /*
- * STORE_MAX:      how many stores can exist at once (a fixed pool,
- *                 because malloc is week 7).
+ * STORE_MAX:      how many stores can exist at once (a fixed pool, so
+ *                 create/destroy never call malloc).
  * STORE_RECORDS:  how many records one store can hold. The tests
  *                 insert 100 records, so this must be comfortably
  *                 above that; 256 covers every scenario on the sheet.
@@ -61,7 +68,8 @@ typedef struct record {
  * Assumes: only two fields decide the order: state first, timestamp
  *          second. The temperature, humidity, and status are ignored,
  *          so two records with the same state and timestamp compare
- *          equal even if their readings differ.
+ *          equal even if their readings differ. The store refuses such
+ *          a duplicate key, so a lookup always has one answer.
  */
 int record_compare(const record_t *a, const record_t *b);
 
@@ -93,7 +101,9 @@ store_t *store_create(void);
  *
  * Takes:   s, a store from store_create; NULL does nothing.
  * Returns: nothing.
- * Assumes: after this call the pointer must not be used again.
+ * Assumes: after this call the pointer must not be used again. The
+ *          tree's nodes live inside the store, so destroying needs no
+ *          free() and cannot leak.
  */
 void store_destroy(store_t *s);
 
@@ -121,7 +131,8 @@ int store_insert(store_t *s, const record_t *rec);
  * Assumes: the pointer belongs to the store - it stays valid until
  *          store_destroy, and the caller must not write through it.
  */
-const record_t *store_find(const store_t *s, turnstile_state_t state, time_t stamp);
+const record_t *store_find(const store_t *s, turnstile_state_t state,
+                           time_t stamp);
 
 /*
  * store_walk - visit every record in key order.
@@ -130,10 +141,10 @@ const record_t *store_find(const store_t *s, turnstile_state_t state, time_t sta
  *          unchanged.
  * Returns: nothing.
  * Assumes: fn is called once per record, in key order - state first,
- *          then timestamp. With the sorted array (and later the tree)
- *          that order is automatic; the walk never sorts anything
- *          itself. fn must not insert into or destroy the store while
- *          the walk is running. A NULL s or NULL fn does nothing.
+ *          then timestamp. The tree's in-order walk gives that order
+ *          automatically; the walk never sorts anything itself. fn must
+ *          not insert into or destroy the store while the walk is
+ *          running. A NULL s or NULL fn does nothing.
  */
 void store_walk(const store_t *s, store_visit_fn fn, void *arg);
 
@@ -146,13 +157,13 @@ void store_walk(const store_t *s, store_visit_fn fn, void *arg);
 int store_count(const store_t *s);
 
 /*
- * store_height - the height of the store's inside structure.
+ * store_height - the height of the tree inside the store.
  *
- * Returns: 0 for an empty store or NULL; 1 for a non-empty store while
- *          the inside is the sorted array (every record sits in one
- *          flat row). After week 8 this returns the real height of the
- *          binary search tree, so callers should treat it as "how deep
- *          did the walk have to dig", not as a count.
+ * Returns: 0 for an empty store or NULL; otherwise the number of nodes
+ *          on the longest path from the root down. A tree with one
+ *          record has height 1. The height depends on insertion order:
+ *          records inserted in increasing key order make a long chain,
+ *          a mixed order makes a shallower tree.
  */
 int store_height(const store_t *s);
 

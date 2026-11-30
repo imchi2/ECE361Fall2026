@@ -1,0 +1,37 @@
+# Scenario 2: full queue.
+#
+# The first coin unlocks immediately. Six more coins arrive while the
+# machine is unlocked or passing: five fit in the queue, and the sixth
+# is rejected and counted. The five waiting coins are then served one
+# passage at a time, in order.
+#
+# tick  temp   rh   switches
+start 1791273600
+0       20.0   50   0x0
+2       20.0   50   0x1      # coin 1: immediate, UNLOCKED
+3       20.0   50   0x0
+4       20.0   50   0x1      # coin 2: queue 1
+5       20.0   50   0x0
+6       20.0   50   0x1      # coin 3: queue 2
+7       20.0   50   0x0
+8       20.0   50   0x1      # coin 4: queue 3
+9       20.0   50   0x0
+10      20.0   50   0x1      # coin 5: queue 4
+11      20.0   50   0x0
+12      20.0   50   0x1      # coin 6: queue 5
+13      20.0   50   0x0
+14      20.0   50   0x1      # coin 7: rejected (queue is full)
+15      20.0   50   0x0
+16      20.0   50   0x2      # PUSH: passage 1 (the immediate coin)
+17      20.0   50   0x0
+20      20.0   50   0x2      # PUSH: passage 2
+21      20.0   50   0x0
+24      20.0   50   0x2      # PUSH: passage 3
+25      20.0   50   0x0
+28      20.0   50   0x2      # PUSH: passage 4
+29      20.0   50   0x0
+32      20.0   50   0x2      # PUSH: passage 5
+33      20.0   50   0x0
+36      20.0   50   0x2      # PUSH: passage 6
+37      20.0   50   0x0
+40      20.0   50   0x0

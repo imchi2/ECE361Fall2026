@@ -263,6 +263,7 @@ size_t bst_height(const bst_t *t)
         return 0;
     }
 
+    /* Pass the root node stored in tree t to the height helper. */
     return height_of(t->root);
 }
 
@@ -290,7 +291,13 @@ int bst_remove(bst_t *t, int key)
     /* Find the node, parent staying one step behind (NULL at root). */
     current = t->root;
     parent = NULL;
-    while (current != NULL && current->data != key) {
+    /* Keep searching while current points to a node and its value is not
+     * the key. If current becomes NULL, the key was not found. The NULL
+     * check comes first so current->data is read only when a node exists. */
+    while (current != NULL && current->data != key) { /* Continue until NULL or key found. */
+        /* Remember this node because current is about to move to a child.
+         * If this is a leaf, that child pointer is NULL, so the loop stops
+         * on its next check instead of trying to read data from no node. */
         parent = current;
         if (key < current->data) {
             current = current->leftChild;
@@ -298,6 +305,10 @@ int bst_remove(bst_t *t, int key)
             current = current->rightChild;
         }
     }
+    /* If the tree was empty or the search followed a missing child,
+     * this checks whether current points to a node at all. If it is NULL,
+     * no node with key was found, so return before using current->data or
+     * its child pointers; the tree stays unchanged. */
     if (current == NULL) {
         /* The key is not in the tree: the tree stays unchanged. */
         return -1;
@@ -306,10 +317,21 @@ int bst_remove(bst_t *t, int key)
     if (current->leftChild != NULL && current->rightChild != NULL) {
         /* Case 3: two children. The smallest key of the right subtree
          * sits at the end of a walk that only goes left. */
+        /* smallest is a pointer that will locate the replacement node.
+         * It holds the address of a node, not a copy of the node. */
         struct node *smallest;
-        struct node *smallestParent;
 
+        /* smallestParent is the node directly above smallest. It is needed
+         * after finding smallest so the tree can be reconnected. */
+        struct node *smallestParent;Z
+
+        /* Start at the first node in current's right subtree. This node
+         * is the successor search starting point: current itself is being
+         * replaced or removed. */
         smallest = current->rightChild;
+
+        /* The right child belongs to current, so current is its parent
+         * before the search starts moving down the subtree. */
         smallestParent = current;
         while (smallest->leftChild != NULL) {
             smallestParent = smallest;
@@ -329,6 +351,12 @@ int bst_remove(bst_t *t, int key)
         } else {
             smallestParent->rightChild = smallest->rightChild;
         }
+
+        /* smallest is the original successor node. It has already been
+         * detached from the tree and its key was copied into current,
+         * so it is safe to return this node's allocated memory to the
+         * system. Do not read or write through smallest after this call;
+         * smallest would become a dangling pointer. */
         free(smallest);
     } else {
         /* Cases 1 and 2: at most one child. child is that one child,
@@ -350,6 +378,13 @@ int bst_remove(bst_t *t, int key)
         } else {
             parent->rightChild = child;
         }
+
+        /* current is the node that was found by the key search. It has
+         * already been detached from the tree: parent now points directly
+         * to current's only child, or to NULL if current was a leaf. The
+         * node's allocated memory is therefore no longer needed and can
+         * be returned to the system. Do not read or write through current
+         * after this call, because it would become a dangling pointer. */
         free(current);
     }
 

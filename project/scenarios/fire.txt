@@ -1,0 +1,32 @@
+# Scenario 4: rule 3 (fire).
+#
+# Two coins are paid for while the machine is already unlocked, so both
+# wait in the queue. Fire then starts, the machine fails open, PUSH is
+# ignored, and a coin inserted during the fire is also queued. When the
+# temperature drops below 45.0 C the machine locks again, takes one
+# waiting coin, and the two queued passages are served in order. Fire
+# never used up a coin by itself.
+#
+# tick  temp   rh   switches
+start 1791273600
+0       20.0   50   0x0
+2       20.0   50   0x1      # coin 1: immediate, UNLOCKED
+3       20.0   50   0x0
+4       20.0   50   0x1      # coin 2: queue 1
+5       20.0   50   0x0
+6       70.0   50   0x0      # fire on: UNLOCKED, queue 1
+8       80.0   50   0x0      # still fire
+10      80.0   50   0x2      # PUSH during fire: ignored
+11      80.0   50   0x0
+12      80.0   50   0x1      # coin 3: queue 2
+13      80.0   50   0x0
+14      50.0   50   0x0      # 50.0 is between 45 and 60: still fire
+16      44.9   50   0x0      # below 45.0: fire off, take one coin
+17      20.0   50   0x0
+18      20.0   50   0x2      # PUSH: passage paid by the queued coin
+19      20.0   50   0x0
+21      20.0   50   0x0      # passage over, take the second coin
+22      20.0   50   0x2      # PUSH: second queued passage
+23      20.0   50   0x0
+25      20.0   50   0x0      # passage over, back to LOCKED
+26      20.0   50   0x0

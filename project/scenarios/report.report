@@ -1,0 +1,9 @@
+ANOMALY tick=5 temp=26.1 rh=50.0 change=+3.1
+ANOMALY tick=9 temp=24.0 rh=50.0 change=+4.0
+ANOMALY tick=12 temp=27.1 rh=50.0 change=+3.1
+ANOMALY tick=15 temp=33.2 rh=50.0 change=+3.1
+ANOMALY tick=20 temp=39.3 rh=50.0 change=+3.1
+ANOMALY tick=24 temp=38.1 rh=50.0 change=+3.1
+ANOMALY tick=27 temp=41.2 rh=50.0 change=+3.1
+ANOMALY tick=31 temp=40.1 rh=50.0 change=+3.1
+ANOMALY tick=33 temp=43.2 rh=50.0 change=+3.1

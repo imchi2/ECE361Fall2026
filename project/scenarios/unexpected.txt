@@ -1,0 +1,36 @@
+# Scenario 5: unexpected input.
+#
+# Every switch (COIN, PUSH, RESET) changes at least once while each of
+# the four states is active. A coin and push arrive during a humidity
+# interlock while LOCKED, so the coin queues and the push is ignored.
+# PUSH during PASSING is ignored, RESET outside VIOLATION is ignored,
+# a coin during VIOLATION is queued, and nothing crashes. The trace also
+# shows queued coins being served after each violation/passage.
+#
+# tick  temp   rh   switches
+start 1791273600
+0       20.0   50   0x0
+1       20.0    9.9 0x3      # COIN and PUSH while interlocked/LOCKED
+2       20.0   50   0x4      # RESET changes in LOCKED; credit unlocks
+3       20.0   50   0x0
+4       20.0   50   0x1      # COIN in UNLOCKED: queue 1
+5       20.0   50   0x0
+6       20.0   50   0x2      # PUSH in UNLOCKED: PASSING
+7       20.0   50   0x5      # COIN and RESET in PASSING; PUSH releases
+8       20.0   50   0x2      # PUSH in PASSING is ignored
+9       20.0   50   0x0      # passage ends; queued coin unlocks
+10      20.0   50   0x2      # PUSH in UNLOCKED: second passage
+11      20.0   50   0x0
+13      20.0   50   0x0      # passage ends; queued coin unlocks
+14      20.0   50   0x2      # PUSH in UNLOCKED
+15      20.0   50   0x1      # COIN while PASSING: queue another
+16      20.0   50   0x4      # RESET in PASSING is ignored
+17      20.0   50   0x0      # passage ends; queued coin unlocks
+18      20.0   50   0x2      # PUSH in UNLOCKED
+21      20.0   50   0x0      # passage ends with no queued credit
+22      20.0   50   0x2      # PUSH in LOCKED: VIOLATION
+23      20.0   50   0x1      # COIN in VIOLATION: queue; PUSH releases
+24      20.0   50   0x4      # RESET in VIOLATION: clears alarm, takes coin
+25      20.0   50   0x0
+26      20.0   50   0x2      # PUSH in UNLOCKED
+29      20.0   50   0x0      # passage over

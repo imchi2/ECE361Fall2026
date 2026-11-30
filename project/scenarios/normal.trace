@@ -1,0 +1,11 @@
+2026-10-06 08:00:00 state=LOCKED temp=20.0 rh=50.0 leds=0x0 status=0x00000000 queue=0 head=-1 rejected=0
+2026-10-06 08:00:01 state=LOCKED temp=20.0 rh=50.0 leds=0x0 status=0x00000000 queue=0 head=-1 rejected=0
+2026-10-06 08:00:02 state=UNLOCKED temp=20.0 rh=50.0 leds=0x1 status=0x00000005 queue=0 head=-1 rejected=0
+2026-10-06 08:00:03 state=UNLOCKED temp=20.0 rh=50.0 leds=0x1 status=0x00000005 queue=0 head=-1 rejected=0
+2026-10-06 08:00:04 state=UNLOCKED temp=20.0 rh=50.0 leds=0x1 status=0x00000005 queue=0 head=-1 rejected=0
+2026-10-06 08:00:05 state=PASSING temp=20.0 rh=50.0 leds=0x1 status=0x00000006 queue=0 head=-1 rejected=0
+2026-10-06 08:00:06 state=PASSING temp=20.0 rh=50.0 leds=0x1 status=0x00000006 queue=0 head=-1 rejected=0
+2026-10-06 08:00:07 state=PASSING temp=20.0 rh=50.0 leds=0x1 status=0x00000006 queue=0 head=-1 rejected=0
+2026-10-06 08:00:08 state=LOCKED temp=20.0 rh=50.0 leds=0x0 status=0x00000000 queue=0 head=-1 rejected=0
+2026-10-06 08:00:09 state=LOCKED temp=20.0 rh=50.0 leds=0x0 status=0x00000000 queue=0 head=-1 rejected=0
+2026-10-06 08:00:10 state=LOCKED temp=20.0 rh=50.0 leds=0x0 status=0x00000000 queue=0 head=-1 rejected=0

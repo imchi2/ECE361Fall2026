@@ -189,7 +189,7 @@ bool istack_is_empty(const istack_t *s)
         return true;
     }
 
-    return s->count == 0;
+    return (s->count == 0);
 }
 
 /*

@@ -13,15 +13,16 @@
  * gives 90.99998. Every reading is therefore rounded to 0.1, so that a
  * scenario which sets 91.0 reads 91.0 and thresholds behave sensibly.
  *
- * The implementation (sensor.c) arrives in week 6, together with the
- * iom361 library from Canvas. This header is the contract only.
- *
  * Rule for the module: no printf in here. Printing is the caller's job.
+ * This file also never calls the _iom361_set_... test hooks: on a real
+ * board those functions would not exist, and only main.c (the scenario
+ * replay) and the tests are allowed to play the world.
  */
 #ifndef SENSOR_H
 #define SENSOR_H
 
-#include <time.h>
+#include <stdint.h> /* uint32_t: the iom361 register base */
+#include <time.h>   /* time_t: the timestamp of a reading */
 
 /*
  * reading_t: one sensor reading, taken at one tick of the clock.
@@ -40,16 +41,19 @@ typedef struct reading {
 /*
  * sensor_read - read the sensor registers, convert, round, fill *out.
  *
- * Takes:   now, the current clock value (scenario start + tick). It is
+ * Takes:   base, the iom361 register block returned by iom361_initialize.
+ *          now, the current clock value (scenario start + tick). It is
  *          stamped into the reading, because the sensor itself has no
  *          clock - time is the caller's business.
  *          out, the address of a reading_t in the caller, to fill in.
  * Returns: 0 when *out holds a fresh reading; nonzero when the register
- *          read failed, in which case *out is left unchanged.
+ *          read failed, in which case *out is left unchanged (not even
+ *          the timestamp is written). The return value is the iom361
+ *          return code.
  * Assumes: iom361_initialize has already been called (otherwise the
  *          register reads fail and this function reports it), and out
  *          is never NULL. A NULL out is a bug in the caller.
  */
-int sensor_read(time_t now, reading_t *out);
+int sensor_read(uint32_t *base, time_t now, reading_t *out);
 
 #endif /* SENSOR_H */

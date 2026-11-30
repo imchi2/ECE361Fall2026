@@ -1,48 +1,58 @@
 /*
- * store.c: ECE 361, Fall 2026, project - the record store, week 4 form.
+ * store.c: ECE 361, Fall 2026, project - the record store, tree form.
  *
  * The inside of store_t, and the only place that inside exists:
  *
+ *      struct store_node {
+ *          record_t            rec;
+ *          struct store_node  *left;
+ *          struct store_node  *right;
+ *      };
+ *
  *      struct store {
- *          record_t items[STORE_RECORDS];  kept sorted by record_compare
- *          int      n;                     how many are in use
- *      }
+ *          struct store_node *root;
+ *          int                count;
+ *          int                next_free;
+ *          struct store_node  nodes[STORE_RECORDS];
+ *      };
  *
- * "Sorted array" means exactly what HW4's tally does with names: the
- * records sit in order, and a new record is slipped in at the position
- * where it belongs, with everything after it moved up by one slot.
- * Searching walks the records in order; inserting shifts a tail.
+ * The shape and the algorithms come from the hw08 bst ADT. One thing is
+ * different: the nodes live in a fixed array inside the store instead
+ * of on the heap. STORE_RECORDS is small (256) and known in advance,
+ * so the tree needs no malloc, cannot leak, and store_destroy has
+ * nothing to free. A store hands out its nodes from nodes[] in order;
+ * next_free says which slot is next.
  *
- * No malloc, and no globals beyond the pool: like tally.c, the stores
- * live in a fixed static array, each slot marked in use or free. Week
- * 8 replaces the sorted array with a binary search tree - the records
- * get linked by pointers instead of shifted in an array - but every
- * function keeps its signature and its meaning, so nothing outside
- * this file will notice.
+ * Ordering: record_compare puts state first and timestamp second. A
+ * new record walks down from the root, left when it sorts before the
+ * node, right when it sorts after, and is attached where the walk falls
+ * off. An in-order walk (left, node, right) therefore visits all
+ * LOCKED records first, each group in chronological order.
  */
 
 #include "store.h"
 
-#include <stddef.h> /* NULL  */
-#include <string.h> /* memmove */
+#include <stddef.h> /* NULL */
 
-/*
- * The completed type. store.h says only "typedef struct store
- * store_t;" - the members are named here and nowhere else, which is
- * what "opaque" means: no caller can touch items[] or n directly.
- *
- * This must come before g_pool below, because an array of store_t
- * needs the full size of a store, not just its name.
- */
+/* One node of the tree. */
+struct store_node {
+    record_t           rec;   /* the record kept at this node */
+    struct store_node *left;  /* keys that sort before rec */
+    struct store_node *right; /* keys that sort after rec */
+};
+
+/* The completed type. store.h calls it opaque; these members are named
+   here and nowhere else. */
 struct store {
-    record_t items[STORE_RECORDS]; /* the records, kept in key order */
-    int      n;                    /* how many slots of items[] are used */
+    struct store_node *root;                   /* top of the tree, NULL when empty */
+    int                count;                  /* how many records are held */
+    int                next_free;              /* next unused slot of nodes[] */
+    struct store_node  nodes[STORE_RECORDS];   /* the fixed node pool */
 };
 
 /*
- * The pool. STORE_MAX stores exist at the same time, no more; a store
- * is one slot of g_pool, and g_in_use[i] says whether slot i has been
- * handed out by store_create and not yet given back.
+ * The pool. STORE_MAX stores exist at the same time, no more. Slot i is
+ * handed out when g_in_use[i] is 1 and free when it is 0.
  */
 static store_t g_pool[STORE_MAX];
 static int     g_in_use[STORE_MAX]; /* 0 = free, 1 = handed out */
@@ -50,24 +60,35 @@ static int     g_in_use[STORE_MAX]; /* 0 = free, 1 = handed out */
 /*
  * record_compare - order two records: state first, timestamp second.
  *
- * Each field gets its own check, in the same shape: if the field
- * differs, that decides and we return; if it ties, fall through to the
- * next field. Both fields tie only when the two records really are
- * equal on the key, and 0 says so.
+ * Each field gets its own check: if the field differs, that decides and
+ * we return; if it ties, fall through to the next field. Both fields
+ * tie only when the two records really are equal on the key.
  */
 int record_compare(const record_t *a, const record_t *b)
 {
-    /* The states are enum values 0..3, so plain < and > order them
-       the way the states were declared: LOCKED before UNLOCKED
-       before PASSING before VIOLATION. */
-    if (a->state < b->state) return -1;
-    if (a->state > b->state) return 1;
+    /* The states are enum values 0..3, so plain < and > order them the
+       way the states were declared: LOCKED before UNLOCKED before
+       PASSING before VIOLATION. */
+    if (a->state < b->state)
+    {
+        return -1;
+    }
+    if (a->state > b->state)
+    {
+        return 1;
+    }
 
     /* Same state: the timestamps decide. time_t compares with < and >
        like any integer, and a negative difference would be wrong to
        write, so both directions are checked separately. */
-    if (a->reading.stamp < b->reading.stamp) return -1;
-    if (a->reading.stamp > b->reading.stamp) return 1;
+    if (a->reading.stamp < b->reading.stamp)
+    {
+        return -1;
+    }
+    if (a->reading.stamp > b->reading.stamp)
+    {
+        return 1;
+    }
 
     return 0; /* same state, same timestamp: equal on the key */
 }
@@ -75,19 +96,22 @@ int record_compare(const record_t *a, const record_t *b)
 /*
  * store_create - hand out the first free slot of the pool.
  *
- * The loop scans for a slot nobody is using, marks it in use, empties
- * it (n = 0 - the leftover records from the last owner are not
- * anybody's business), and returns its address. If no slot is free,
- * NULL is the honest answer.
+ * The loop scans for a slot nobody is using, marks it in use, and
+ * empties it: no root, no records, and the node pool starts again at
+ * slot 0. Leftover data from the last owner is not anybody's business.
  */
 store_t *store_create(void)
 {
     int i;
 
-    for (i = 0; i < STORE_MAX; i++) {
-        if (!g_in_use[i]) {
+    for (i = 0; i < STORE_MAX; i++)
+    {
+        if (!g_in_use[i])
+        {
             g_in_use[i] = 1;
-            g_pool[i].n = 0;
+            g_pool[i].root = NULL;
+            g_pool[i].count = 0;
+            g_pool[i].next_free = 0;
             return &g_pool[i];
         }
     }
@@ -98,87 +122,75 @@ store_t *store_create(void)
 /*
  * store_destroy - mark the slot free again.
  *
- * The pointer is compared against the pool slots to find which one is
- * being given back. A pointer that matches no slot (NULL, or a caller
- * bug) is simply ignored - there is nothing to un-mark.
+ * A pointer that matches no slot (NULL, or a caller bug) is ignored:
+ * there is nothing to un-mark. The nodes are inside the store, so
+ * there is nothing to free either.
  */
 void store_destroy(store_t *s)
 {
     int i;
 
-    if (s == NULL) return; /* the spec says: NULL does nothing */
+    if (s == NULL)
+    {
+        return; /* the interface says NULL does nothing */
+    }
 
-    for (i = 0; i < STORE_MAX; i++) {
-        if (s == &g_pool[i]) {
+    for (i = 0; i < STORE_MAX; i++)
+    {
+        if (s == &g_pool[i])
+        {
             g_in_use[i] = 0;
-            s->n = 0; /* empty it, so a later create starts clean */
+            s->root = NULL;
+            s->count = 0;
+            s->next_free = 0;
             return;
         }
     }
 }
 
 /*
- * store_insert - copy rec into the store, keeping the array sorted.
+ * store_find - walk down the tree looking for one key.
  *
- * First the checks, all of them before anything is moved, because a
- * refused insert must change nothing: NULL arguments, a full store,
- * and a record whose key is already present (find by key stays
- * unambiguous only while keys are unique).
- *
- * Then the position: records are walked until one compares greater
- * than the new record - that slot is where the new record belongs.
- * Reaching the end without finding a greater record means the new
- * record sorts last. memmove shifts the tail up one slot to open the
- * hole, and memmove (unlike memcpy) is safe when source and
- * destination overlap, which they always do here.
+ * A temporary record carries the two key fields. record_compare ignores
+ * the reading and status, so the empty ones do no harm. The walk is the
+ * usual search: smaller goes left, greater goes right, equal is found.
+ * current != NULL is tested first, so the loop never reads through a
+ * missing node (the hw08 crash fix).
  */
-int store_insert(store_t *s, const record_t *rec)
+const record_t *store_find(const store_t *s, turnstile_state_t state,
+                           time_t stamp)
 {
-    int i; /* the insertion position, found by the scan below */
+    const struct store_node *current;
+    record_t key;
+    int cmp;
 
-    if (s == NULL || rec == NULL) return 1;
-    if (s->n >= STORE_RECORDS) return 1;                 /* full */
-    if (store_find(s, rec->state, rec->reading.stamp) != NULL) return 1; /* duplicate key */
-
-    /* Find where the record belongs: the first slot whose record
-       comes after it in key order. */
-    for (i = 0; i < s->n; i++) {
-        if (record_compare(&s->items[i], rec) > 0) break;
+    if (s == NULL)
+    {
+        return NULL;
     }
 
-    /* Open one slot at position i by moving items[i..n-1] up to
-       items[i+1..n]. When i == n (new record sorts last) the count is
-       0 and memmove does nothing, which is exactly right. */
-    memmove(&s->items[i + 1], &s->items[i],
-            (size_t)(s->n - i) * sizeof(s->items[0]));
+    key.reading.stamp = stamp;
+    key.state = state;
+    key.reading.temp_c = 0.0f;
+    key.reading.rh = 0.0f;
+    key.status = 0;
 
-    s->items[i] = *rec; /* the hole is where the record goes */
-    s->n++;
+    current = s->root;
+    while (current != NULL)
+    {
+        cmp = record_compare(&current->rec, &key);
 
-    return 0;
-}
-
-/*
- * store_find - linear scan for the record with this exact key.
- *
- * The array is sorted by state then timestamp, but for the week 4
- * form a plain scan from the front is plenty: STORE_RECORDS is small,
- * and a scan reads the same way as every other loop in the project.
- * (A binary search is the upgrade for a sorted array; the tree in
- * week 8 is the real answer.)
- */
-const record_t *store_find(const store_t *s, turnstile_state_t state, time_t stamp)
-{
-    int i;
-
-    if (s == NULL) return NULL;
-
-    for (i = 0; i < s->n; i++) {
-        /* Compare only the two key fields - the same test
-           record_compare would run, spelled out here so the loop
-           stays obvious. */
-        if (s->items[i].state == state && s->items[i].reading.stamp == stamp) {
-            return &s->items[i];
+        if (cmp == 0)
+        {
+            return &current->rec; /* found the exact state and timestamp */
+        }
+        if (cmp > 0)
+        {
+            current = current->left; /* the key is smaller: go left */
+        }
+        else
+        {
+            current = current->right; /* the key is greater: go right */
         }
     }
 
@@ -186,21 +198,114 @@ const record_t *store_find(const store_t *s, turnstile_state_t state, time_t sta
 }
 
 /*
- * store_walk - call fn once per record, in key order.
+ * store_insert - copy rec into the tree, keeping the key order.
  *
- * The array already sits in key order (insert kept it that way), so
- * "in-order" is just walking slots 0..n-1. The cast to size_t keeps
- * the comparison honest for compilers that watch signedness.
+ * Every check runs before anything is changed, because a refused insert
+ * must change nothing: NULL arguments, a full store, and a duplicate
+ * key (find by key stays unambiguous only while keys are unique).
+ *
+ * The new node comes from the fixed pool. The walk keeps parent one
+ * step behind current, so when current falls off the tree the parent
+ * still knows where the new node belongs.
  */
+int store_insert(store_t *s, const record_t *rec)
+{
+    struct store_node *node;
+    struct store_node *current;
+    struct store_node *parent;
+    int cmp;
+
+    if (s == NULL || rec == NULL)
+    {
+        return 1;
+    }
+    if (s->count >= STORE_RECORDS)
+    {
+        return 1; /* the node pool is full */
+    }
+    if (store_find(s, rec->state, rec->reading.stamp) != NULL)
+    {
+        return 1; /* duplicate key */
+    }
+
+    /* Take the next free node. count is below STORE_RECORDS, so
+       next_free is a valid slot. */
+    node = &s->nodes[s->next_free];
+    node->rec = *rec;
+    node->left = NULL;
+    node->right = NULL;
+    s->next_free = s->next_free + 1;
+
+    /* Empty tree: the new node becomes the root. */
+    if (s->root == NULL)
+    {
+        s->root = node;
+        s->count = s->count + 1;
+        return 0;
+    }
+
+    /* Walk down to the empty child where the record belongs. */
+    current = s->root;
+    parent = NULL;
+    cmp = 0;
+    while (current != NULL)
+    {
+        parent = current;
+        cmp = record_compare(rec, &current->rec);
+
+        if (cmp < 0)
+        {
+            current = current->left;
+        }
+        else
+        {
+            current = current->right;
+        }
+    }
+
+    /* A duplicate key was ruled out above, so cmp is never 0 here. */
+    if (cmp < 0)
+    {
+        parent->left = node;
+    }
+    else
+    {
+        parent->right = node;
+    }
+
+    s->count = s->count + 1;
+
+    return 0;
+}
+
+/*
+ * walk_node - the in-order walk: left subtree, this node, right subtree.
+ *
+ * Recursive on purpose: a tree is a recursive shape, so the code reads
+ * like the definition of "in order". The callback sees a const pointer;
+ * it cannot change the stored record.
+ */
+static void walk_node(const struct store_node *node, store_visit_fn fn,
+                      void *arg)
+{
+    if (node == NULL)
+    {
+        return;
+    }
+
+    walk_node(node->left, fn, arg);
+    fn(&node->rec, arg);
+    walk_node(node->right, fn, arg);
+}
+
 void store_walk(const store_t *s, store_visit_fn fn, void *arg)
 {
-    int i;
-
-    if (s == NULL || fn == NULL) return;
-
-    for (i = 0; i < s->n; i++) {
-        fn(&s->items[i], arg);
+    if (s == NULL || fn == NULL)
+    {
+        return;
     }
+
+    walk_node(s->root, fn, arg);
 }
 
 /*
@@ -208,23 +313,47 @@ void store_walk(const store_t *s, store_visit_fn fn, void *arg)
  */
 int store_count(const store_t *s)
 {
-    if (s == NULL) return 0;
+    if (s == NULL)
+    {
+        return 0;
+    }
 
-    return s->n;
+    return s->count;
 }
 
 /*
- * store_height - how deep the store's structure is.
+ * height_of - nodes on the longest path from node down; 0 for NULL.
  *
- * The sorted array is one flat row: every record is at the same depth,
- * so a non-empty store has height 1 and an empty one 0. When week 8
- * swaps in the tree this function returns the tree's real height
- * instead - callers only ever ask "how deep", never "which shape".
+ * Same recursive shape as the walk: the height of a node is one more
+ * than the taller of its two subtrees.
  */
+static int height_of(const struct store_node *node)
+{
+    int left;
+    int right;
+
+    if (node == NULL)
+    {
+        return 0;
+    }
+
+    left = height_of(node->left);
+    right = height_of(node->right);
+
+    if (left > right)
+    {
+        return left + 1;
+    }
+
+    return right + 1;
+}
+
 int store_height(const store_t *s)
 {
-    if (s == NULL) return 0;
-    if (s->n == 0) return 0;
+    if (s == NULL)
+    {
+        return 0;
+    }
 
-    return 1;
+    return height_of(s->root);
 }
